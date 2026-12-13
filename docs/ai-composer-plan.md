@@ -1,0 +1,25 @@
+# Nimbra AI Composer — Phase 1
+
+## Goal
+Write, revise, and personalize emails **inside Nimbra**, invoking the locally installed **official Claude Code CLI** without managing API keys in Nimbra. Preserve all existing email and MCP functionality.
+
+## Implementation plan
+1. **CLI integration (Windows first):** Detect the installed `claude` executable and check `claude --version` / authentication status. Execute non-interactive `claude -p` through Rust `std::process::Command` (or an async child process), passing the prompt via standard input. Do not shell-interpolate email contents. Capture structured output, stderr, exit status, and provide cancellation and appropriate timeouts.
+2. **Secure context:** Pass only the currently opened email thread and current draft when the user explicitly clicks an AI action. Do not expose unrelated inbox messages, credentials, or attachments without affirmative selection. Do not log email text or AI responses. Be clear that selected content goes to Anthropic via Claude Code.
+3. **Composer integration:** Add a compact **AI** action adjacent to the existing compose toolbar in `src/composer.rs` (GPUI/Rust). Start with **Generate**, **Improve**, **Shorten**, and **Translate**; offer a freeform instruction input. Keep the email editor responsive during generation.
+4. **Review before application:** Present a preview/diff with **Insert / Replace / Cancel**. Never send an email automatically. Preserve recipients, subject, reply threading, signatures, attachments, draft state, and undo semantics.
+5. **Writing style:** Add configurable personal instructions (stored locally), plus presets such as warm/professional, concise, and English/Albanian. Keep the provider interface extensible for Codex or Gemini CLI later.
+6. **Testing:** Unit-test prompting, non-shell subprocess arguments, errors, cancellation, and privacy behavior. Build and smoke-test on Windows. Follow `docs/development.md`.
+
+## Acceptance criteria
+- From a reply or new email in Nimbra, click AI, provide instructions, and see Claude-generated email text **inside Nimbra**, without switching apps.
+- Explicitly accept/reject output before it changes the draft.
+- No API key is requested by Nimbra; the official Claude Code CLI handles its own authentication.
+- No sending or inbox-wide access from the AI composer, and existing MCP settings remain unchanged.
+- Clear error if Claude CLI is absent, unauthenticated, or unavailable.
+- Existing composer works unchanged when AI is disabled.
+
+## Constraints / unknowns
+- Check current Anthropic rules for using Claude Code CLI with the user's subscription in a third-party application; do not reuse or extract OAuth tokens. If this use is disallowed, stop and document supported alternatives.
+- No runtime compile or Windows verification has yet been performed.
+- This is a **feature branch**; do not modify `main` before review.
