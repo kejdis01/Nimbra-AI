@@ -5,7 +5,11 @@ Claude Code, checks it is signed in, and runs one non-interactive request throug
 and cancellably, off the UI thread. No composer UI yet (that is step 3); this step ends with the
 module, its tests and an `ai::check` the later steps call.
 
+This plan follows the principles in [AGENTS.md](../AGENTS.md): the AI layer is an extension on
+top of upstream Nimbra, kept separate so upstream updates keep merging cleanly.
+
 - [Is this allowed?](#is-this-allowed)
+- [Keeping upstream updates easy](#keeping-upstream-updates-easy)
 - [What the CLI offers (checked)](#what-the-cli-offers-checked)
 - [Design](#design)
 - [Finding claude](#finding-claude)
@@ -47,6 +51,42 @@ reading of public pages, not legal advice.
 [sdk]: https://code.claude.com/docs/en/agent-sdk/overview
 [headless]: https://code.claude.com/docs/en/headless
 
+## Keeping upstream updates easy
+
+**Seams: the only upstream files this phase changes.** Each is a few lines that call into
+`crate::ai`, marked `// nimbra-ai:`. Everything else is new files.
+
+| Upstream file | Change | Step |
+| --- | --- | --- |
+| `src/main.rs` | `#[cfg(target_os = "windows")] mod ai;` | 1 |
+| `Cargo.toml` | the `Win32_System_JobObjects` feature on the existing `windows` dependency | 1 |
+| `src/quitting.rs` | one call: `ai::cancel_all()` | 1 |
+| `src/composer.rs` | the AI button in the footer, and the review pane, both drawn by `ai::ui` | 3 |
+| `src/editor.rs`, `src/editor.html` | one replace-selection command that keeps undo | 4 |
+| `src/settings_window.rs` | an **AI** section that draws `ai::ui::settings` | 5 |
+
+Step 1 itself touches only the first three. If a later step needs a seam not listed here, add
+it to this table with a reason.
+
+**New files only:** `src/ai/**`, `locales/<id>/ai.ftl` (`build.rs` already embeds every `.ftl`
+it finds, so no upstream file changes to add them), `scripts/ai/**`,
+`.github/workflows/ai-*.yml`, `docs/ai-*.md`.
+
+**Taking in a new Nimbra release:** a script, `scripts/ai/sync-upstream.sh`, that adds the
+`upstream` remote (`https://github.com/nimbra-mail/desktop`) if missing, fetches it,
+fast-forwards `main` to it, merges `main` into the AI branch, runs `scripts/gpui-patch.sh
+sync`, `cargo build` and `cargo test`, and on a conflict lists the conflicting files,
+flagging any that are not a known seam. Nothing is pushed automatically.
+
+**Upstream updates never replace this build:** the updater only runs in a build that has
+`NIMBRA_UPDATE_FEED` set at build time (`src/update.rs`), and ours never sets it to upstream's
+feed. An installer of our own (a later phase) gets its own name and `AppId`, from a script of
+our own, not by editing `windows/installer.iss`.
+
+**When AI is off or missing, Nimbra is upstream Nimbra:** nothing in `src/ai` runs at
+startup. The composer asks `ai::enabled()` (reads our config file, cheap and infallible) and
+draws nothing extra when it is false.
+
 ## What the CLI offers (checked)
 
 Checked against Claude Code 2.1.346 on Windows 11 (`C:\Users\<user>\.local\bin\claude.exe`,
@@ -66,30 +106,41 @@ the native installer):
 
 ## Design
 
-A new module `src/ai/`, with no GPUI in it except a thin `ui_bridge`:
+A new module `src/ai/`. Its core has no GPUI and no upstream types; only `ui/` (later steps)
+knows GPUI, and only `context.rs` (step 2) reads Nimbra's mail types:
 
 ```
 src/ai/
-  mod.rs        Provider trait, Request, Reply, AiError, `check()`, `run()`
-  claude.rs     the Claude Code provider: locate, version, auth, args, parse
-  process.rs    running a child safely: stdin/stdout/stderr, caps, timeout, cancel, job object
-  locate.rs     finding an executable without a shell (PATH + PATHEXT + known places)
-  prompt.rs     building the text sent on stdin (a minimal builder now; actions in step 3)
+  mod.rs          the public interface upstream code calls: enabled(), check(), run(), cancel_all()
+  provider.rs     the Provider trait, Request, Reply, Ready, AiError (provider-neutral)
+  providers/
+    mod.rs        the registry: id → provider ("claude-code" now; "codex", "gemini" later)
+    claude_code.rs  everything Claude-specific: where it installs, version, auth status, args, parsing
+  process.rs      running a CLI safely: stdin/stdout/stderr, caps, timeout, cancel, job object
+  locate.rs       finding an executable without a shell (PATH + known places)
+  prompt.rs       building the text sent on stdin (minimal now; actions in step 3)
+  config.rs       our own config file (see Settings below)
   tests.rs
 ```
 
 ```rust
 pub trait Provider: Send + Sync {
-    fn id(&self) -> &'static str;                    // "claude-code"
-    fn check(&self) -> Result<Ready, AiError>;       // found, version ok, signed in
-    fn run(&self, request: &Request, cancel: &Cancel) -> Result<Reply, AiError>;
+    fn id(&self) -> &'static str;                         // "claude-code"
+    fn name(&self) -> &'static str;                       // "Claude Code", shown in Settings
+    fn check(&self, config: &ProviderConfig) -> Result<Ready, AiError>;
+    fn run(&self, config: &ProviderConfig, request: &Request, cancel: &Cancel)
+        -> Result<Reply, AiError>;
+    fn help(&self, error: &AiError) -> Help;              // install link, sign-in command…
 }
 pub struct Request { pub prompt: String, pub timeout: Duration }   // prompt → stdin only
 pub struct Reply   { pub text: String, pub elapsed: Duration }
-pub struct Ready   { pub version: Version, pub auth: AuthKind }    // no email, no org
+pub struct Ready   { pub version: String, pub signed_in: bool }    // no email, no org
 ```
 
-Codex or Gemini CLI later is another `Provider`, reusing `process.rs` and `locate.rs`.
+`AiError` is provider-neutral (`NotFound`, `TooOld`, `SignedOut`, `Limit`, `Offline`,
+`TimedOut`, `Cancelled`, `Failed`), and each provider supplies its own `Help` text. Codex or
+Gemini CLI later is a new file in `providers/` reusing `process.rs` and `locate.rs`; nothing
+else changes.
 
 **Windows only** (decided). `mod ai` is compiled with `#[cfg(target_os = "windows")]`, and on
 macOS and Linux the AI setting and button do not exist, so those builds are unchanged. The
@@ -205,8 +256,9 @@ style instructions.
 
 ## Errors
 
-`AiError`, each with a translated message (all languages under `locales/`, which
-`i18n::tests` checks) and a suggested action:
+`AiError`, each with a translated message (a new `locales/<id>/ai.ftl` in every language, which
+`i18n::tests` checks) and a suggested action. Below is what the Claude Code provider reports;
+the kinds are the same for every provider:
 
 | Error | When | Shown |
 | --- | --- | --- |
@@ -238,11 +290,22 @@ stderr text itself is never shown or logged (it can echo the input).
 
 ## Settings for step 1
 
-Settings live in nimbra-core (`crate::settings`), and changing them needs an engine release.
-Instead, AI keeps a small file of its own in Nimbra's data folder, as the assistants' access
-file does (`mcp::access`): `ai.json` with `{ "on": false, "claude_path": null }`. Off by
-default; while off, nothing in `src/ai` runs and the composer is unchanged (an acceptance
-criterion). Style instructions (step 5) go in the same file.
+Nimbra's settings belong to nimbra-core (`crate::settings`), and the AI layer never touches
+them. It keeps a folder of its own, `ai/` inside Nimbra's data folder (found with the existing
+`crate::folders::data_file`, no change to it). Nimbra's updates and its own settings never
+write there:
+
+```
+<Nimbra data>/ai/
+  config.json       { "version": 1, "on": false, "provider": "claude-code",
+                      "providers": { "claude-code": { "path": null } } }
+  instructions.md   personal writing instructions (step 5)
+  skills/           reusable writing skills and presets (step 5)
+```
+
+`config.json` has a `version` so later changes can migrate it, and an unknown or broken file
+means "off", never a crash. Off by default; while off, nothing in `src/ai` runs and the
+composer is unchanged (an acceptance criterion).
 
 ## Tests
 
@@ -263,7 +326,7 @@ criterion). Style instructions (step 5) go in the same file.
   kills the grandchild, the output caps, no deadlock on big output, and the exit code mapping.
 - **Privacy:** run with a capturing logger, and assert the log holds none of the prompt or
   reply text.
-- **Off means off:** with `ai.json` absent or `on: false`, `ai::check` is never called by the
+- **Off means off:** with `ai/config.json` absent, broken or `on: false`, `ai::check` is never called by the
   composer (wired in step 3; the test lands then).
 
 Live, ignored by default: `cargo test ai_live -- --ignored` runs the real `claude` with a
@@ -277,14 +340,19 @@ Task Manager that no `claude.exe` / `node.exe` is left; quit Nimbra mid-run, sam
 
 1. Toolchain: install Rust ≥ 1.100, run `scripts/gpui-patch.sh sync`, and confirm `cargo build`
    and `cargo test` pass on `main` as they are, before changing anything.
-2. `locate.rs` + tests.
-3. `process.rs` (pipes, caps, timeout, cancel, job object) + fake-claude tests.
-4. `claude.rs`: version, auth status, the arguments, parsing, error mapping + fixture tests.
-5. `prompt.rs` (minimal) + `mod.rs` (`check`, `run`, the `Provider` trait).
-6. `ai.json` load/save, off by default.
-7. Live test, then the Windows smoke test above.
-8. Strings in English, and an entry for every language in `locales/`.
-9. Commit on `feature/ai-composer-claude-cli` and open a PR for review; nothing on `main`.
+2. `scripts/ai/sync-upstream.sh` and the `upstream` remote, so the starting point is current
+   Nimbra and every later step starts the same way.
+3. The seams of step 1 (`main.rs`, `Cargo.toml`, `quitting.rs`), marked `nimbra-ai:`.
+4. `provider.rs` (the trait and neutral types) and `config.rs` (our folder, off by default).
+5. `locate.rs` + tests.
+6. `process.rs` (pipes, caps, timeout, cancel, job object) + fake-claude tests.
+7. `providers/claude_code.rs`: version, auth status, the arguments, parsing, error mapping +
+   fixture tests.
+8. `prompt.rs` (minimal) + `mod.rs` (`enabled`, `check`, `run`, `cancel_all`).
+9. Live test, then the Windows smoke test above. Also build with AI off and run the full
+   `cargo test`: upstream behaviour must be unchanged.
+10. `locales/<id>/ai.ftl`: English, and every other language.
+11. Commit on `feature/ai-composer-claude-cli` and open a PR for review; nothing on `main`.
 
 ## Open questions
 

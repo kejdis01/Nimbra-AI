@@ -3,12 +3,15 @@
 ## Goal
 Write, revise, and personalize emails **inside Nimbra**, invoking the locally installed **official Claude Code CLI** without managing API keys in Nimbra. Preserve all existing email and MCP functionality.
 
+## Architecture
+Nimbra-AI is an extension of Nimbra, not a different email client: the AI Composer is an independent layer in `src/ai/`, plugged into upstream files only at a few marked seams, with its own configuration, and off unless turned on. See [AGENTS.md](../AGENTS.md) for the principles and [ai-composer-step1-windows-cli.md](ai-composer-step1-windows-cli.md) for the seams.
+
 ## Implementation plan
 1. **CLI integration (Windows first):** Detect the installed `claude` executable and check `claude --version` / authentication status. Execute non-interactive `claude -p` through Rust `std::process::Command` (or an async child process), passing the prompt via standard input. Do not shell-interpolate email contents. Capture structured output, stderr, exit status, and provide cancellation and appropriate timeouts.
 2. **Secure context:** Pass only the currently opened email thread and current draft when the user explicitly clicks an AI action. Do not expose unrelated inbox messages, credentials, or attachments without affirmative selection. Do not log email text or AI responses. Be clear that selected content goes to Anthropic via Claude Code.
-3. **Composer integration:** Add a compact **AI** action adjacent to the existing compose toolbar in `src/composer.rs` (GPUI/Rust). Start with **Generate**, **Improve**, **Shorten**, and **Translate**; offer a freeform instruction input. Keep the email editor responsive during generation.
+3. **Composer integration:** Add a compact **AI** action adjacent to the existing compose toolbar. The button and its panel are drawn by `src/ai/ui/`; `src/composer.rs` only calls them at a marked seam, and draws nothing extra while AI is off. Start with **Generate**, **Improve**, **Shorten**, and **Translate**; offer a freeform instruction input. Keep the email editor responsive during generation.
 4. **Review before application:** Present a preview/diff with **Insert / Replace / Cancel**. Never send an email automatically. Preserve recipients, subject, reply threading, signatures, attachments, draft state, and undo semantics.
-5. **Writing style:** Add configurable personal instructions (stored locally), plus presets such as warm/professional, concise, and English/Albanian. Keep the provider interface extensible for Codex or Gemini CLI later.
+5. **Writing style:** Add configurable personal instructions and skills, stored in the AI layer's own folder (`ai/` in Nimbra's data folder), never in Nimbra's settings, plus presets such as warm/professional, concise, and English/Albanian. Keep the provider interface extensible for Codex or Gemini CLI later.
 6. **Testing:** Unit-test prompting, non-shell subprocess arguments, errors, cancellation, and privacy behavior. Build and smoke-test on Windows. Follow `docs/development.md`.
 
 ## Acceptance criteria
@@ -18,6 +21,7 @@ Write, revise, and personalize emails **inside Nimbra**, invoking the locally in
 - No sending or inbox-wide access from the AI composer, and existing MCP settings remain unchanged.
 - Clear error if Claude CLI is absent, unauthenticated, or unavailable.
 - Existing composer works unchanged when AI is disabled.
+- Upstream files change only at the seams listed in the step 1 plan, and a new Nimbra release merges with conflicts, if any, only there.
 
 ## Constraints / unknowns
 - Check current Anthropic rules for using Claude Code CLI with the user's subscription in a third-party application; do not reuse or extract OAuth tokens. If this use is disallowed, stop and document supported alternatives.
