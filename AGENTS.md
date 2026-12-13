@@ -23,7 +23,7 @@ write down why it is worth it.
 3. **Modular architecture.** AI code lives in its own modules (`src/ai/`) behind clear
    interfaces. Upstream code calls into `crate::ai`; `crate::ai` depends on upstream types
    only through a few narrow adapters, never the other way round.
-4. **Provider independence.** Claude Code first, but nothing outside a provider's own file
+4. **Provider independence.** Claude Code first, ChatGPT (Codex CLI) next, but nothing outside a provider's own file
    knows which provider runs. Providers implement one trait (`ai::Provider`); errors, settings
    and the UI speak in provider-neutral terms. Adding Codex or Gemini CLI means adding a
    provider file, not changing callers.
@@ -65,6 +65,7 @@ write down why it is worth it.
 | --- | --- |
 | `docs/ai-composer-plan.md` | The AI Composer, phase 1: goal and acceptance criteria |
 | `docs/ai-composer-step1-windows-cli.md` | Step 1: running the provider CLI on Windows; seams; policy check |
+| `docs/ai-provider-chatgpt-codex.md` | The second provider: ChatGPT through the Codex CLI |
 | `src/ai/` | The AI layer (planned) |
 | `locales/<id>/ai.ftl` | The AI layer's strings, one new file per language (planned) |
 | `scripts/ai/` | Our scripts: upstream sync, build, checks (planned) |

@@ -114,7 +114,7 @@ src/ai/
   mod.rs          the public interface upstream code calls: enabled(), check(), run(), cancel_all()
   provider.rs     the Provider trait, Request, Reply, Ready, AiError (provider-neutral)
   providers/
-    mod.rs        the registry: id → provider ("claude-code" now; "codex", "gemini" later)
+    mod.rs        the registry: id → provider ("claude-code" now; "codex" next, "gemini" later)
     claude_code.rs  everything Claude-specific: where it installs, version, auth status, args, parsing
   process.rs      running a CLI safely: stdin/stdout/stderr, caps, timeout, cancel, job object
   locate.rs       finding an executable without a shell (PATH + known places)
@@ -138,7 +138,9 @@ pub struct Ready   { pub version: String, pub signed_in: bool }    // no email, 
 ```
 
 `AiError` is provider-neutral (`NotFound`, `TooOld`, `SignedOut`, `Limit`, `Offline`,
-`TimedOut`, `Cancelled`, `Failed`), and each provider supplies its own `Help` text. Codex or
+`TimedOut`, `Cancelled`, `Failed`), and each provider supplies its own `Help` text. ChatGPT
+through the Codex CLI is planned next, in
+[ai-provider-chatgpt-codex.md](ai-provider-chatgpt-codex.md). Codex or
 Gemini CLI later is a new file in `providers/` reusing `process.rs` and `locate.rs`; nothing
 else changes.
 
