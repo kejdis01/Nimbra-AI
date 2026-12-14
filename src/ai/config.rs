@@ -23,6 +23,9 @@ pub struct Config {
     pub provider: String,
     /// Each provider's own settings, by id.
     pub providers: BTreeMap<String, ProviderConfig>,
+    /// The providers whose notice the user has seen ("what you pick is sent to …"), by id:
+    /// shown once for each, before its first request.
+    pub told: Vec<String>,
 }
 
 impl Default for Config {
@@ -32,6 +35,7 @@ impl Default for Config {
             on: false,
             provider: DEFAULT_PROVIDER.to_string(),
             providers: BTreeMap::new(),
+            told: Vec::new(),
         }
     }
 }

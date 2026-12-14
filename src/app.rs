@@ -56,6 +56,9 @@ use settings_window::SettingsWindow;
 
 #[path = "composer.rs"]
 mod composer;
+// nimbra-ai: the AI panel in the composer (AGENTS.md); draws nothing while AI is off.
+#[path = "ai/compose.rs"]
+mod ai_compose;
 pub(crate) use composer::pill_bindings as compose_pill_bindings;
 use composer::*;
 

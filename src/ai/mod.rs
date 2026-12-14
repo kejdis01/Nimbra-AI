@@ -21,6 +21,7 @@ mod providers;
 use std::time::Instant;
 
 pub use config::Config;
+pub use context::{Context, Source};
 pub use process::Cancel;
 pub use provider::{AiError, Provider, Ready, Reply, Request};
 
@@ -33,6 +34,33 @@ pub fn enabled() -> bool {
 /// The provider chosen in the config, if it is one Nimbra knows.
 pub fn chosen(config: &Config) -> Option<&'static dyn Provider> {
     providers::by_id(&config.provider)
+}
+
+/// The chosen provider, if AI is on and it is one Nimbra knows.
+pub fn provider() -> Option<&'static dyn Provider> {
+    let config = config::load();
+    config.on.then(|| chosen(&config)).flatten()
+}
+
+/// Whether the user has seen the notice for `provider` (what is sent, and to whom).
+pub fn told(provider: &dyn Provider) -> bool {
+    config::load().told.iter().any(|id| id == provider.id())
+}
+
+/// Remembers that the user has seen the notice for `provider`.
+pub fn tell(provider: &dyn Provider) {
+    let mut config = config::load();
+    if !config.told.iter().any(|id| id == provider.id()) {
+        config.told.push(provider.id().to_string());
+        if let Err(error) = config::save(&config) {
+            log::warn!("ai: could not save the config: {}", error.kind());
+        }
+    }
+}
+
+/// The request for `instruction` on `context`: the prompt with its fresh markers.
+pub fn request(context: &Context, instruction: &str) -> Request {
+    Request::new(prompt::build(&context.material(instruction)))
 }
 
 /// Checks that the chosen provider is installed, recent enough and signed in. Blocks: call it

@@ -12,6 +12,8 @@ pub trait Provider: Send + Sync {
     fn id(&self) -> &'static str;
     /// Its name as Settings shows it ("Claude Code").
     fn name(&self) -> &'static str;
+    /// Who runs the model, which what the user picks is sent to ("Anthropic").
+    fn maker(&self) -> &'static str;
     /// Found, recent enough and signed in.
     fn check(&self, config: &ProviderConfig, cancel: &Cancel) -> Result<Ready, AiError>;
     /// One request, answered.

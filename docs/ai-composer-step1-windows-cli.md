@@ -61,7 +61,8 @@ reading of public pages, not legal advice.
 | `src/main.rs` | `#[cfg(target_os = "windows")] mod ai;` | 1 |
 | `Cargo.toml` | the `Win32_System_JobObjects` feature on the existing `windows` dependency | 1 |
 | `src/mcp/mod.rs` | `mod text` made `pub(crate)`, so the AI layer reads message bodies as the MCP server does ([step 2](ai-composer-step2-context.md)) | 2 |
-| `src/composer.rs` | the AI button in the footer, and the review pane, both drawn by `ai::ui`; it also gathers the open conversation for `ai::context` (only code inside `app` can read Nimbra's state) | 3 |
+| `src/app.rs` | declares `src/ai/compose.rs` as a child of `app` (`#[path]`), because only code inside `app` can read the composer and the open conversation ([step 3](ai-composer-step3-composer.md)) | 3 |
+| `src/composer.rs` | two calls: the AI button beside the paperclip (`ai_button`) and the panel over the footer (`ai_panel`), both drawn by `src/ai/compose.rs` | 3 |
 | `src/editor.rs`, `src/editor.html` | one replace-selection command that keeps undo | 4 |
 | `src/settings_window.rs` | an **AI** section that draws `ai::ui::settings` | 5 |
 

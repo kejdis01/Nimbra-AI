@@ -60,6 +60,10 @@ impl Provider for ClaudeCode {
         "Claude Code"
     }
 
+    fn maker(&self) -> &'static str {
+        "Anthropic"
+    }
+
     fn check(&self, config: &ProviderConfig, cancel: &Cancel) -> Result<Ready, AiError> {
         let program = find(config)?;
         let version = small_run(&program, &["--version"], cancel)?;

@@ -5210,6 +5210,8 @@ impl Nimbra {
                         ),
                 )
             })
+            // nimbra-ai: the AI panel, over the footer (src/ai/compose.rs).
+            .children(self.ai_panel(t, &column, icons, cx))
             // What went wrong, across the composer above its buttons.
             .when_some(composer.error.clone(), |d, error| {
                 d.child(
@@ -5258,6 +5260,8 @@ impl Nimbra {
                                     ))
                                     .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
                             )
+                            // nimbra-ai: the AI button (src/ai/compose.rs).
+                            .children(self.ai_button(t, cx))
                             .child(
                                 div()
                                     .flex_1()
