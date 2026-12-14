@@ -12,7 +12,7 @@ changes two.
 | Row | What it does |
 | --- | --- |
 | **Write with AI** | On or off (`on`). Off: no AI button, no panel, nothing runs. Takes effect at once. |
-| **AI app** | Which AI writes (`provider`), from the providers Nimbra knows: Claude Code now, ChatGPT (Codex) when its provider lands. Says who receives what is sent. |
+| **AI app** | Which AI writes (`provider`), from the providers Nimbra knows: Claude Code or ChatGPT (Codex). Says who receives what is sent. |
 | **Status** | Whether the app is installed, recent enough and signed in, with its version: checked only when the user presses **Check** (it runs the app). |
 | **Tone** | Natural, Warm, Professional or Concise (`tone`). |
 | **Language** | Same as the email, English or Albanian (`language`). |

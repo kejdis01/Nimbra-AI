@@ -2,13 +2,15 @@
 //! Gemini CLI) is a file here and a line in `ALL`; nothing outside this folder changes.
 
 mod claude_code;
+mod codex;
 
 use super::provider::Provider;
 
 static CLAUDE_CODE: claude_code::ClaudeCode = claude_code::ClaudeCode;
+static CODEX: codex::Codex = codex::Codex;
 
 /// Every provider, in the order Settings lists them.
-pub static ALL: &[&dyn Provider] = &[&CLAUDE_CODE];
+pub static ALL: &[&dyn Provider] = &[&CLAUDE_CODE, &CODEX];
 
 pub fn by_id(id: &str) -> Option<&'static dyn Provider> {
     ALL.iter().copied().find(|provider| provider.id() == id)

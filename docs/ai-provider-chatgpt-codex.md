@@ -7,6 +7,10 @@ on the same interface, process runner and finder as Claude Code
 ([ai-composer-step1-windows-cli.md](ai-composer-step1-windows-cli.md)). Nothing else in
 Nimbra changes, and no new seam in upstream files is needed ([AGENTS.md](../AGENTS.md)).
 
+**Status: built** in `src/ai/providers/codex.rs`, listed in Settings › Composing › AI as
+**ChatGPT (Codex)**. See [What was built](#what-was-built) for where it differs from the plan
+below.
+
 - [Is this allowed?](#is-this-allowed)
 - [What the CLI offers (checked)](#what-the-cli-offers-checked)
 - [Running a request](#running-a-request)
@@ -160,9 +164,39 @@ After Claude Code's step 1 lands (they share `process.rs`, `locate.rs`, `config.
    process left in Task Manager).
 4. `ai.ftl` strings for the ChatGPT help texts, in every language.
 
+## What was built
+
+- **Arguments:** as planned, plus `--disable` for `shell_snapshot`, `unified_exec_tty`,
+  `skill_mcp_dependency_install`, `browser_use_full_cdp_access` and
+  `in_app_local_automation`, which Codex 0.177.4 has on.
+- **Unknown feature names fail the run.** `--disable no_such_feature` stops Codex at once
+  ("Unknown feature flag"), and so does `-c features.no_such_feature=false` ("unknown
+  configuration field"). So before each request the provider runs `codex features list` (a
+  quick local command) and turns off only the names of its list that this Codex has and has
+  not removed. A newer Codex that drops a name keeps working; one that adds a new tool is
+  caught by the live test below.
+- **What the model still names** with everything off (asked to list its tools): `exec` and
+  `apply_patch`, MCP resource readers with no servers, a clock, and helper-agent tools. Code
+  execution fails ("code-mode host is disabled"), and the read-only sandbox stops writes.
+  No web, browser, computer, shell or image tool is offered.
+- **The answer:** the last `agent_message` of a run that ended with `turn.completed` and exit
+  0, else the file `-o` wrote. An `error` event along the way (a reconnection) does not spoil
+  a completed turn; a run that did not complete is sorted by its `error` and `turn.failed`
+  messages.
+- **Signed in:** `codex login status` exits 0; its text (ChatGPT or an API key) is not kept.
+- **`MIN_VERSION`:** 0.177.0, the version this was checked with.
+- **Name:** "ChatGPT (Codex)", made by "OpenAI": the notice before the first request, the
+  panel and Settings use them.
+- **Tests:** constant arguments with hostile text, the lock-down list, features filtering,
+  versions, answers and failures from JSONL fixtures; live (`ai_live_codex`, ignored): the
+  real Codex answers and offers none of the outside tools; `ai_live_context` now runs the
+  made-up email with a hidden instruction through both providers. All pass on Codex
+  0.177.4.
+
 ## Open questions
 
 - **OpenAI's confirmation** before release (above), or Sign in with ChatGPT instead.
-- **`MIN_VERSION`** for Codex, and whether `--disable <unknown name>` fails a run.
+- ~~`MIN_VERSION`, and whether `--disable <unknown name>` fails a run~~: 0.177.0; it does,
+  so names are checked first (above).
 - **Default provider** when both are installed and signed in: the first one the user picks in
   Settings (no default guessed).
