@@ -60,12 +60,11 @@ reading of public pages, not legal advice.
 | --- | --- | --- |
 | `src/main.rs` | `#[cfg(target_os = "windows")] mod ai;` | 1 |
 | `Cargo.toml` | the `Win32_System_JobObjects` feature on the existing `windows` dependency | 1 |
-| `src/quitting.rs` | one call: `ai::cancel_all()` | 1 |
 | `src/composer.rs` | the AI button in the footer, and the review pane, both drawn by `ai::ui` | 3 |
 | `src/editor.rs`, `src/editor.html` | one replace-selection command that keeps undo | 4 |
 | `src/settings_window.rs` | an **AI** section that draws `ai::ui::settings` | 5 |
 
-Step 1 itself touches only the first three. If a later step needs a seam not listed here, add
+Step 1 itself touches only the first two. (`src/quitting.rs` was planned too, and is not needed: it handles macOS's quit, and on Windows the job object already ends a run when Nimbra exits.) If a later step needs a seam not listed here, add
 it to this table with a reason.
 
 **New files only:** `src/ai/**`, `locales/<id>/ai.ftl` (`build.rs` already embeds every `.ftl`
@@ -111,7 +110,7 @@ knows GPUI, and only `context.rs` (step 2) reads Nimbra's mail types:
 
 ```
 src/ai/
-  mod.rs          the public interface upstream code calls: enabled(), check(), run(), cancel_all()
+  mod.rs          the public interface upstream code calls: enabled(), check(), run()
   provider.rs     the Provider trait, Request, Reply, Ready, AiError (provider-neutral)
   providers/
     mod.rs        the registry: id → provider ("claude-code" now; "codex" next, "gemini" later)
@@ -252,7 +251,7 @@ style instructions.
   anything it started (`node.exe` in an npm install), and the job closing kills them if Nimbra
   itself exits. This needs the `Win32_System_JobObjects` feature added to the existing
   `windows` dependency (no new crate).
-- Running requests are registered, and `quitting.rs` cancels them on quit.
+- Nimbra exiting closes the job's handle, which ends the run: no quit hook is needed.
 - One request at a time per composer. A second click while one runs is ignored (the button
   shows it is working).
 
@@ -344,16 +343,16 @@ Task Manager that no `claude.exe` / `node.exe` is left; quit Nimbra mid-run, sam
    and `cargo test` pass on `main` as they are, before changing anything.
 2. `scripts/ai/sync-upstream.sh` and the `upstream` remote, so the starting point is current
    Nimbra and every later step starts the same way.
-3. The seams of step 1 (`main.rs`, `Cargo.toml`, `quitting.rs`), marked `nimbra-ai:`.
+3. The seams of step 1 (`main.rs`, `Cargo.toml`), marked `nimbra-ai:`.
 4. `provider.rs` (the trait and neutral types) and `config.rs` (our folder, off by default).
 5. `locate.rs` + tests.
 6. `process.rs` (pipes, caps, timeout, cancel, job object) + fake-claude tests.
 7. `providers/claude_code.rs`: version, auth status, the arguments, parsing, error mapping +
    fixture tests.
-8. `prompt.rs` (minimal) + `mod.rs` (`enabled`, `check`, `run`, `cancel_all`).
+8. `prompt.rs` (minimal) + `mod.rs` (`enabled`, `check`, `run`).
 9. Live test, then the Windows smoke test above. Also build with AI off and run the full
    `cargo test`: upstream behaviour must be unchanged.
-10. `locales/<id>/ai.ftl`: English, and every other language.
+10. ~~`locales/<id>/ai.ftl`~~ moved to step 3: step 1 shows nothing, so it has no text to translate yet; the messages come with the first screen that shows them.
 11. Commit on `feature/ai-composer-claude-cli` and open a PR for review; nothing on `main`.
 
 ## Open questions

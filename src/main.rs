@@ -6,6 +6,9 @@
 #[macro_use]
 mod i18n;
 mod about;
+// nimbra-ai: the AI layer (AGENTS.md), Windows only for now.
+#[cfg(target_os = "windows")]
+mod ai;
 mod app;
 mod app_icon;
 #[cfg(target_os = "macos")]
