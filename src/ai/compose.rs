@@ -288,6 +288,33 @@ mod windows {
                 .ok();
             })
             .detach();
+            // While it runs, a composer that is sent, discarded or closed stops it: the AI
+            // app and all it started end (the job object), and the panel goes with it.
+            cx.spawn(async move |this, cx| {
+                loop {
+                    cx.background_executor().timer(WATCH_EVERY).await;
+                    let watch = this.update(cx, |this, _| {
+                        let open = this.compose.as_ref().is_some_and(|c| c.serial == serial);
+                        let running = with_panel(serial, |panel| {
+                            panel.busy.as_ref().map(|(n, _)| *n) == Some(run)
+                        })
+                        .unwrap_or(false);
+                        watching(open, running)
+                    });
+                    match watch {
+                        Ok(Watch::Keep) => {}
+                        Ok(Watch::Done) => break,
+                        // The composer is gone, or the app is.
+                        Ok(Watch::Stop) | Err(_) => {
+                            if with_panel(serial, |_| ()).is_some() {
+                                close();
+                            }
+                            break;
+                        }
+                    }
+                }
+            })
+            .detach();
         }
 
         fn ai_stop(&mut self, serial: u64, cx: &mut Context<Self>) {
@@ -478,6 +505,28 @@ mod windows {
         }
         lines.extend(answer);
         lines
+    }
+
+    /// How often a running request looks whether its composer is still open.
+    const WATCH_EVERY: std::time::Duration = std::time::Duration::from_millis(250);
+
+    /// What the watch over a running request does next.
+    #[derive(Debug, PartialEq)]
+    pub(super) enum Watch {
+        /// The composer is open and the request runs: look again.
+        Keep,
+        /// The request ended (answered, failed, stopped or replaced): nothing to watch.
+        Done,
+        /// The composer is gone while the request runs: stop it.
+        Stop,
+    }
+
+    pub(super) fn watching(composer_open: bool, running: bool) -> Watch {
+        match (composer_open, running) {
+            (_, false) => Watch::Done,
+            (true, true) => Watch::Keep,
+            (false, true) => Watch::Stop,
+        }
     }
 
     /// What to tell the user about `error`; `None` when they stopped it themselves.
@@ -769,6 +818,14 @@ mod windows {
                 plain_lines(&strings(&[""]), "Yes, Friday.", false),
                 strings(&["Yes, Friday."])
             );
+        }
+
+        #[test]
+        fn a_closed_composer_stops_its_request() {
+            assert_eq!(watching(false, true), Watch::Stop);
+            assert_eq!(watching(true, true), Watch::Keep);
+            assert_eq!(watching(true, false), Watch::Done);
+            assert_eq!(watching(false, false), Watch::Done);
         }
 
         #[test]

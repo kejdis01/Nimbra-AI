@@ -26,8 +26,10 @@ footer:
   unchanged. On other systems its two functions draw nothing.
 - The conversation is the one Nimbra already has in memory (open mailbox or kept ones), found
   by `Composer::answers`; nothing is fetched for the AI.
-- The request runs off the UI thread (`background_executor`); a late answer, a stopped request
-  or a closed composer's answer is dropped.
+- The request runs off the UI thread (`background_executor`); a late answer or a stopped
+  request's is dropped. While it runs, a watch looks four times a second whether its composer
+  is still open: once it is sent, discarded or closed, the request is stopped (the AI app and
+  everything it started end, through the job object) and the panel goes with it.
 - `ai::request` builds the prompt from `ai::Context` (step 2); `ai::provider`, `ai::told`,
   `ai::tell` read and write the AI config.
 
