@@ -67,6 +67,7 @@ write down why it is worth it.
 | `docs/ai-composer-step1-windows-cli.md` | Step 1: running the provider CLI on Windows; seams; policy check |
 | `docs/ai-composer-step2-context.md` | Step 2: what one request may see |
 | `docs/ai-composer-step3-composer.md` | Step 3: the AI button and panel in the composer |
+| `docs/ai-composer-step4-review.md` | Step 4: Insert, Replace and Undo |
 | `docs/ai-provider-chatgpt-codex.md` | The second provider: ChatGPT through the Codex CLI |
 | `src/ai/` | The AI layer: provider runner (step 1), context (step 2), composer panel (step 3, `compose.rs`, a child of `app`) |
 | `locales/<id>/ai.ftl` | The AI layer's strings, one new file per language |

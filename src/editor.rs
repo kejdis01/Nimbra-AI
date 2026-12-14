@@ -531,6 +531,19 @@ mod platform {
             self.call("insertPlain", &[text.into()]);
         }
 
+        // nimbra-ai: the AI's answer in place of the message, and Undo (src/ai/compose.rs).
+        /// Replaces the message (not its signature or quote) with `text`, as one undo step.
+        pub fn replace_plain(&self, text: &str) {
+            self.take_keyboard();
+            self.call("replacePlain", &[text.into()]);
+        }
+
+        /// Undoes the last change to the message.
+        pub fn undo(&self) {
+            self.take_keyboard();
+            self.call("undo", &[]);
+        }
+
         /// One of the page's formatting commands ("bold", "link", …).
         pub fn exec(&self, command: &str) {
             self.take_keyboard();
@@ -857,6 +870,9 @@ mod platform {
         pub fn placeholder(&self, _: &str) {}
         pub fn exec(&self, _: &str) {}
         pub fn insert_plain(&self, _: &str) {}
+        // nimbra-ai: see the real view's.
+        pub fn replace_plain(&self, _: &str) {}
+        pub fn undo(&self) {}
         pub fn theme(&self, _: serde_json::Value) {}
         pub fn tab_leaves(&self) {}
         pub fn focus(&self) {}

@@ -21,6 +21,13 @@ ai-stop = Stop
 # Under the answer.
 ai-copy = Copy
 ai-copied = Copied
+ai-insert = Insert
+ai-insert-tip = Add it to your draft
+ai-replace = Replace
+ai-replace-tip = Put it in place of what you wrote. Your signature and the quoted message stay.
+ai-inserted = Added to your draft. Undo takes it back.
+ai-replaced = Your draft was replaced. Undo takes it back.
+ai-undo = Undo
 ai-cut = The conversation is long: only its latest messages were sent.
 # Shown once, before the first request.
 ai-notice = When you use AI, the subject, your draft and the conversation it answers are sent to { $maker } through { $provider }. Nothing is sent until you click.

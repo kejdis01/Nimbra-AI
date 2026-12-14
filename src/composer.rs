@@ -608,7 +608,8 @@ impl Stop {
 }
 
 impl Nimbra {
-    fn new_field(
+    // nimbra-ai: pub(super) for the AI panel's plain-text Replace (src/ai/compose.rs).
+    pub(super) fn new_field(
         &mut self,
         field: Field,
         placeholder: &str,

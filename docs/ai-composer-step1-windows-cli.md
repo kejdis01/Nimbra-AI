@@ -63,7 +63,8 @@ reading of public pages, not legal advice.
 | `src/mcp/mod.rs` | `mod text` made `pub(crate)`, so the AI layer reads message bodies as the MCP server does ([step 2](ai-composer-step2-context.md)) | 2 |
 | `src/app.rs` | declares `src/ai/compose.rs` as a child of `app` (`#[path]`), because only code inside `app` can read the composer and the open conversation ([step 3](ai-composer-step3-composer.md)) | 3 |
 | `src/composer.rs` | two calls: the AI button beside the paperclip (`ai_button`) and the panel over the footer (`ai_panel`), both drawn by `src/ai/compose.rs` | 3 |
-| `src/editor.rs`, `src/editor.html` | one replace-selection command that keeps undo | 4 |
+| `src/editor.rs`, `src/editor.html` | two page commands, `replacePlain` (the answer in place of the message, as one undo step) and `undo`, with their calls ([step 4](ai-composer-step4-review.md)) | 4 |
+| `src/composer.rs` | `new_field` made `pub(super)`, for the plain-text Replace | 4 |
 | `src/settings_window.rs` | an **AI** section that draws `ai::ui::settings` | 5 |
 
 Step 1 itself touches only the first two. (`src/quitting.rs` was planned too, and is not needed: it handles macOS's quit, and on Windows the job object already ends a run when Nimbra exits.) If a later step needs a seam not listed here, add

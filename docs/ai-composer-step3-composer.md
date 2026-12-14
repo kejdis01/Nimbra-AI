@@ -12,8 +12,7 @@ footer:
 - **The field and Ask** (or Enter): only what the user typed. Text in the field is also added
   to Write, Improve and Shorten ("Also: …").
 - While the AI writes: "Claude Code is writing…" and **Stop**. The composer keeps working.
-- The answer, scrollable, with **Copy**. It never changes the draft by itself: Insert and
-  Replace come in step 4.
+- The answer, scrollable, with **Copy**, **Insert** and **Replace** ([step 4](ai-composer-step4-review.md)).
 - Errors (not installed, signed out, usage limit, offline, timed out…) in the panel only.
 - **A notice before the first request**, once per provider: what is sent (subject, draft and
   the conversation it answers) and to whom ("Anthropic through Claude Code"). The buttons do

@@ -9,7 +9,10 @@
 //! while AI is off, and nothing at all on other systems.
 //!
 //! Nothing is sent until a click, and then only what `ai::context` allows. The answer is
-//! shown here; it never changes the draft by itself (applying it is step 4).
+//! shown here, and changes the draft only when the user picks Insert or Replace (step 4):
+//! in the formatted editor as typing does, so Ctrl+Z (or the panel's Undo) takes it back;
+//! in the plain fields, Undo puts back the lines as they were. Recipients, subject,
+//! signature, quoted message, attachments and reply threading are never touched.
 
 use super::*;
 
@@ -76,7 +79,17 @@ mod windows {
         /// Part of the conversation was left out to keep within the limits.
         cut: bool,
         copied: bool,
+        /// The answer went into the draft: how, and what Undo needs.
+        applied: Option<Applied>,
         _input_events: gpui::Subscription,
+    }
+
+    /// What Insert or Replace did.
+    struct Applied {
+        replaced: bool,
+        /// The plain fields' lines before, for Undo; `None` in the formatted editor, whose own
+        /// undo takes it back.
+        lines: Option<Vec<String>>,
     }
 
     thread_local! {
@@ -175,6 +188,7 @@ mod windows {
                     error: None,
                     cut: false,
                     copied: false,
+                    applied: None,
                     _input_events: events,
                 })
             });
@@ -256,6 +270,7 @@ mod windows {
                 panel.answer = None;
                 panel.error = None;
                 panel.copied = false;
+                panel.applied = None;
                 panel.cut = context.cut;
             });
             cx.notify();
@@ -299,6 +314,84 @@ mod windows {
                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(answer));
             }
             cx.notify();
+        }
+
+        /// Puts the answer into the draft: at the cursor (`replace` false) or in place of
+        /// what is written.
+        fn ai_apply(&mut self, serial: u64, replace: bool, cx: &mut Context<Self>) {
+            let Some(Some(answer)) = with_panel(serial, |panel| panel.answer.clone()) else {
+                return;
+            };
+            let Some(composer) = self.compose.as_ref().filter(|c| c.serial == serial) else {
+                return;
+            };
+            let editor = self
+                .editor
+                .clone()
+                .filter(|_| composer.rich && !self.editor_failed);
+            let lines = if let Some(editor) = editor {
+                if replace {
+                    editor.replace_plain(&answer);
+                } else {
+                    editor.insert_plain(&answer);
+                }
+                None
+            } else {
+                let before: Vec<String> = composer
+                    .lines
+                    .iter()
+                    .map(|line| line.read(cx).text())
+                    .collect();
+                self.ai_set_lines(plain_lines(&before, &answer, replace), cx);
+                Some(before)
+            };
+            with_panel(serial, |panel| {
+                panel.applied = Some(Applied {
+                    replaced: replace,
+                    lines,
+                })
+            });
+            cx.notify();
+        }
+
+        /// Takes back what Insert or Replace did.
+        fn ai_undo(&mut self, serial: u64, cx: &mut Context<Self>) {
+            let Some(Some(applied)) = with_panel(serial, |panel| panel.applied.take()) else {
+                return;
+            };
+            match applied.lines {
+                Some(lines) => self.ai_set_lines(lines, cx),
+                None => {
+                    if let Some(editor) = &self.editor {
+                        editor.undo();
+                    }
+                }
+            }
+            cx.notify();
+        }
+
+        /// The plain fields hold `texts`, one per line (at most 400, as a draft loads).
+        fn ai_set_lines(&mut self, texts: Vec<String>, cx: &mut Context<Self>) {
+            let mut texts: Vec<String> = texts.into_iter().take(400).collect();
+            if texts.is_empty() {
+                texts.push(String::new());
+            }
+            let have = self.compose.as_ref().map_or(0, |c| c.lines.len());
+            let more: Vec<_> = (have..texts.len())
+                .map(|n| self.new_field(Field::Line(n), "", cx))
+                .collect();
+            let Some(composer) = &mut self.compose else {
+                return;
+            };
+            for (line, subscription) in more {
+                composer.lines.push(line);
+                composer._subscriptions.push(subscription);
+            }
+            composer.lines.truncate(texts.len());
+            for (line, text) in composer.lines.clone().iter().zip(texts) {
+                line.update(cx, |input, cx| input.set(text, 0, cx));
+            }
+            self.field_changed(Field::Line(0), cx);
         }
 
         /// The messages of the conversation `thread` in `account`, oldest first, if Nimbra
@@ -376,6 +469,24 @@ mod windows {
         }))
     }
 
+    /// The plain fields' lines once `answer` is in: in place of `before`, or after what is
+    /// written there, a blank line between.
+    pub(super) fn plain_lines(before: &[String], answer: &str, replace: bool) -> Vec<String> {
+        let answer = answer.trim_end().lines().map(str::to_string);
+        if replace {
+            return answer.collect();
+        }
+        let mut lines: Vec<String> = before.to_vec();
+        while lines.last().is_some_and(|line| line.trim().is_empty()) {
+            lines.pop();
+        }
+        if !lines.is_empty() {
+            lines.push(String::new());
+        }
+        lines.extend(answer);
+        lines
+    }
+
     /// What to tell the user about `error`; `None` when they stopped it themselves.
     fn message(error: &ai::AiError, provider: &dyn ai::Provider) -> Option<SharedString> {
         use ai::AiError::*;
@@ -401,7 +512,7 @@ mod windows {
         cx: &mut Context<Nimbra>,
     ) -> Option<AnyElement> {
         let serial = nimbra.compose.as_ref()?.serial;
-        let (provider, input, notice, busy, answer, error, cut, copied) =
+        let (provider, input, notice, busy, answer, error, cut, copied, applied) =
             with_panel(serial, |p| {
                 (
                     p.provider,
@@ -412,6 +523,7 @@ mod windows {
                     p.error.clone(),
                     p.cut,
                     p.copied,
+                    p.applied.as_ref().map(|a| a.replaced),
                 )
             })?;
         let name = provider.name();
@@ -535,12 +647,12 @@ mod windows {
                         .flex()
                         .items_center()
                         .gap(dp(8.))
-                        .child(
-                            div()
-                                .flex_1()
-                                .text_color(t.text3)
-                                .when(cut, |d| d.child(t!("ai-cut"))),
-                        )
+                        .child(div().flex_1().text_color(t.text3).child(match applied {
+                            Some(true) => t!("ai-replaced"),
+                            Some(false) => t!("ai-inserted"),
+                            None if cut => t!("ai-cut"),
+                            None => SharedString::default(),
+                        }))
                         .child(
                             button(
                                 t,
@@ -555,7 +667,37 @@ mod windows {
                             .id("ai-copy")
                             .press_soft()
                             .on_click(cx.listener(move |this, _, _, cx| this.ai_copy(serial, cx))),
-                        ),
+                        )
+                        .when(applied.is_some(), |d| {
+                            d.child(
+                                button(t, ButtonKind::Secondary, &t!("ai-undo"), None)
+                                    .id("ai-undo")
+                                    .press_soft()
+                                    .on_click(
+                                        cx.listener(move |this, _, _, cx| this.ai_undo(serial, cx)),
+                                    ),
+                            )
+                        })
+                        .when(applied.is_none(), |d| {
+                            d.child(
+                                button(t, ButtonKind::Secondary, &t!("ai-insert"), None)
+                                    .id("ai-insert")
+                                    .press_soft()
+                                    .tooltip(tip(t.dark, t!("ai-insert-tip"), ""))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.ai_apply(serial, false, cx)
+                                    })),
+                            )
+                            .child(
+                                button(t, ButtonKind::Primary, &t!("ai-replace"), None)
+                                    .id("ai-replace")
+                                    .press_soft()
+                                    .tooltip(tip(t.dark, t!("ai-replace-tip"), ""))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.ai_apply(serial, true, cx)
+                                    })),
+                            )
+                        }),
                 )
             });
         Some(
@@ -608,6 +750,30 @@ mod windows {
                 .unwrap()
                 .unwrap();
             assert!(english.starts_with("Translate my draft into English."));
+        }
+
+        fn strings(lines: &[&str]) -> Vec<String> {
+            lines.iter().map(|l| l.to_string()).collect()
+        }
+
+        #[test]
+        fn replace_puts_the_answer_in_place_of_the_lines() {
+            assert_eq!(
+                plain_lines(&strings(&["Hi", "old"]), "Dear Ana,\n\nYes.\n", true),
+                strings(&["Dear Ana,", "", "Yes."])
+            );
+        }
+
+        #[test]
+        fn insert_adds_it_after_what_is_written_with_a_blank_line() {
+            assert_eq!(
+                plain_lines(&strings(&["Hi Ana,", "", ""]), "Yes, Friday.", false),
+                strings(&["Hi Ana,", "", "Yes, Friday."])
+            );
+            assert_eq!(
+                plain_lines(&strings(&[""]), "Yes, Friday.", false),
+                strings(&["Yes, Friday."])
+            );
         }
 
         #[test]

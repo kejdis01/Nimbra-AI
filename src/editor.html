@@ -511,6 +511,27 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
         if (/^--[a-z]+$/.test(name)) document.documentElement.style.setProperty(name, String(value));
       }
     },
+    // nimbra-ai: the AI's answer in place of the message (not the signature or the quote),
+    // typed in as insertPlain types, so one Undo takes it back; and that Undo.
+    replacePlain(text) {
+      field = null;
+      editor.focus();
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.execCommand('insertText', false, String(text));
+      changed();
+      state();
+    },
+    undo() {
+      field = null;
+      editor.focus();
+      document.execCommand('undo', false, null);
+      changed();
+      state();
+    },
     // The clipboard's text, from the app, pasted without any formatting (⇧⌘V, ⌥⇧⌘V).
     insertPlain(text) {
       restore();
