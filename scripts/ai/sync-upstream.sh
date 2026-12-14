@@ -30,6 +30,7 @@ SEAMS=(
   src/editor.rs
   src/editor.html
   src/settings_window.rs
+  src/webview/windows.rs
 )
 
 cd "$(git rev-parse --show-toplevel)"

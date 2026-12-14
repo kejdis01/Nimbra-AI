@@ -4723,6 +4723,8 @@ impl Nimbra {
                 )
             })
             .when_some(place, |d, place| {
+                // nimbra-ai: the folders sidebar keeps the dark theme in the light one too.
+                let t = Theme::of(t.dark || cfg!(target_os = "windows"));
                 let floating = afloat > 0.;
                 let radius = FLOAT_RADIUS * afloat;
                 let height = viewport.1 - 2. * place.inset;

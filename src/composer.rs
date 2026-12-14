@@ -945,7 +945,8 @@ impl Nimbra {
             editor.blur();
         }
         self.editor_keys = focused;
-        let t = self.theme();
+        // nimbra-ai: the message is written on white, as on paper, in the dark theme too.
+        let t = Theme::of_colors(crate::theme::colors(), false);
         let full = self.compose.as_ref().is_some_and(|c| c.full);
         let column = self
             .compose

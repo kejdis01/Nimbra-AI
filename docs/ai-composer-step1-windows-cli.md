@@ -66,6 +66,9 @@ reading of public pages, not legal advice.
 | `src/editor.rs`, `src/editor.html` | two page commands, `replacePlain` (the answer in place of the message, as one undo step) and `undo`, with their calls ([step 4](ai-composer-step4-review.md)) | 4 |
 | `src/composer.rs` | `new_field` made `pub(super)`, for the plain-text Replace | 4 |
 | `src/settings_window.rs` | declares `src/ai/settings.rs` as its child, and one call that adds the **AI** group under Composing ([step 5](ai-composer-step5-settings.md)) | 5 |
+| `src/composer.rs` | look: the message is written on white, with the light theme's colours, in the dark theme too | look |
+| `src/webview/windows.rs` | look: an email Nimbra does not darken is shown as on a light system (`prefers-color-scheme: light`), so with **Darken emails** off it reads on white in the dark theme | look |
+| `src/app.rs` | look: the folders sidebar is drawn with the dark theme in the light theme too (Windows) | look |
 
 Step 1 itself touches only the first two. (`src/quitting.rs` was planned too, and is not needed: it handles macOS's quit, and on Windows the job object already ends a run when Nimbra exits.) If a later step needs a seam not listed here, add
 it to this table with a reason.
