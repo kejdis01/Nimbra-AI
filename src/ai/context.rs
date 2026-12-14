@@ -93,6 +93,7 @@ impl Context {
         Material {
             instruction,
             subject: self.subject.as_deref(),
+            style: None,
             draft: self.draft.as_deref(),
             thread: self.thread.as_deref(),
         }

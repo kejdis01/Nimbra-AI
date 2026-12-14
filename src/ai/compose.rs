@@ -94,21 +94,14 @@ mod windows {
 
     thread_local! {
         static PANEL: RefCell<Option<Panel>> = const { RefCell::new(None) };
-        /// The provider, read from the AI config once (Settings › AI comes in step 5).
-        static PROVIDER: Cell<Option<Option<&'static dyn ai::Provider>>> = const { Cell::new(None) };
         /// Numbers each request, so a late answer is not taken for the next one's.
         static RUNS: Cell<u64> = const { Cell::new(0) };
     }
 
+    /// The provider while AI is on (Settings › Composing › AI); the config is kept in memory,
+    /// so this is cheap to ask on every frame.
     fn provider() -> Option<&'static dyn ai::Provider> {
-        PROVIDER.with(|cell| {
-            if let Some(known) = cell.get() {
-                return known;
-            }
-            let read = ai::provider();
-            cell.set(Some(read));
-            read
-        })
+        ai::provider()
     }
 
     fn with_panel<R>(serial: u64, f: impl FnOnce(&mut Panel) -> R) -> Option<R> {
@@ -512,6 +505,8 @@ mod windows {
         cx: &mut Context<Nimbra>,
     ) -> Option<AnyElement> {
         let serial = nimbra.compose.as_ref()?.serial;
+        // Turned off in Settings while it was open.
+        provider()?;
         let (provider, input, notice, busy, answer, error, cut, copied, applied) =
             with_panel(serial, |p| {
                 (

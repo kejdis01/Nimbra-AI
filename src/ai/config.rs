@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +27,41 @@ pub struct Config {
     /// The providers whose notice the user has seen ("what you pick is sent to …"), by id:
     /// shown once for each, before its first request.
     pub told: Vec<String>,
+    /// How the AI writes unless told otherwise (Settings › Composing › AI).
+    pub tone: Tone,
+    /// The language it writes in unless told otherwise.
+    pub language: Language,
+}
+
+/// The tone preset.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Tone {
+    /// No preference: as the draft and the conversation suggest.
+    #[default]
+    Natural,
+    Warm,
+    Professional,
+    Concise,
+}
+
+impl Tone {
+    pub const ALL: [Tone; 4] = [Tone::Natural, Tone::Warm, Tone::Professional, Tone::Concise];
+}
+
+/// The language preset.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    /// The draft's, or the conversation's.
+    #[default]
+    Same,
+    English,
+    Albanian,
+}
+
+impl Language {
+    pub const ALL: [Language; 3] = [Language::Same, Language::English, Language::Albanian];
 }
 
 impl Default for Config {
@@ -36,6 +72,8 @@ impl Default for Config {
             provider: DEFAULT_PROVIDER.to_string(),
             providers: BTreeMap::new(),
             told: Vec::new(),
+            tone: Tone::default(),
+            language: Language::default(),
         }
     }
 }
@@ -64,9 +102,58 @@ fn file() -> Option<PathBuf> {
     folder().map(|dir| dir.join("config.json"))
 }
 
-/// The settings, or the defaults (off) when there are none or they cannot be read.
+/// The user's own instructions for how the AI writes: a text file they edit themselves.
+pub fn instructions_file() -> Option<PathBuf> {
+    folder().map(|dir| dir.join("instructions.md"))
+}
+
+/// The most characters of the user's instructions sent with a request.
+pub const INSTRUCTIONS_MOST: usize = 4_000;
+
+/// The user's instructions, without the template's comment lines (`#`), within the limit;
+/// `None` when there are none.
+pub fn instructions() -> Option<String> {
+    instructions_file()
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|text| instructions_from(&text))
+}
+
+pub fn instructions_from(text: &str) -> Option<String> {
+    let kept: Vec<&str> = text
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('#'))
+        .collect();
+    let kept = kept.join("\n");
+    let kept = kept.trim();
+    if kept.is_empty() {
+        return None;
+    }
+    Some(kept.chars().take(INSTRUCTIONS_MOST).collect())
+}
+
+/// What the instructions file starts as, the first time the user opens it.
+pub const INSTRUCTIONS_TEMPLATE: &str = "\
+# Your own rules for how the AI writes your emails, one per line, in any language.
+# Lines starting with # are ignored. Save the file: the next request uses it.
+# For example:
+#   Sign off with \"Best,\" and my first name.
+#   Keep emails short; no more than three paragraphs.
+#   Write to colleagues informally, to clients formally.
+";
+
+/// The settings as last read or saved, so drawing never reads the disk.
+static CACHE: Mutex<Option<Config>> = Mutex::new(None);
+
+/// The settings, or the defaults (off) when there are none or they cannot be read. Read
+/// from the file once, then kept: Settings saves through `save`.
 pub fn load() -> Config {
-    file().map(|path| load_from(&path)).unwrap_or_default()
+    let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(config) = cache.as_ref() {
+        return config.clone();
+    }
+    let config: Config = file().map(|path| load_from(&path)).unwrap_or_default();
+    *cache = Some(config.clone());
+    config
 }
 
 pub fn load_from(path: &Path) -> Config {
@@ -80,7 +167,9 @@ pub fn load_from(path: &Path) -> Config {
 /// half a file.
 pub fn save(config: &Config) -> std::io::Result<()> {
     let path = file().ok_or_else(|| std::io::Error::other("no data folder"))?;
-    save_to(&path, config)
+    save_to(&path, config)?;
+    *CACHE.lock().unwrap_or_else(PoisonError::into_inner) = Some(config.clone());
+    Ok(())
 }
 
 pub fn save_to(path: &Path, config: &Config) -> std::io::Result<()> {
@@ -103,6 +192,39 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn presets_are_read_and_unknown_ones_fall_back() {
+        let dir = temp("presets");
+        let path = dir.join("config.json");
+        std::fs::write(
+            &path,
+            br#"{ "on": true, "tone": "warm", "language": "albanian" }"#,
+        )
+        .unwrap();
+        let config = load_from(&path);
+        assert_eq!(
+            (config.tone, config.language),
+            (Tone::Warm, Language::Albanian)
+        );
+        std::fs::write(&path, br#"{ "on": true, "tone": "shouty" }"#).unwrap();
+        assert_eq!(load_from(&path), Config::default());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn instructions_leave_out_comments_and_keep_to_the_limit() {
+        assert_eq!(instructions_from(INSTRUCTIONS_TEMPLATE), None);
+        assert_eq!(
+            instructions_from("# mine\nSign off with Best.\n\n  # also\nBe brief.\n"),
+            Some("Sign off with Best.\n\nBe brief.".into())
+        );
+        let long = "x".repeat(INSTRUCTIONS_MOST + 50);
+        assert_eq!(
+            instructions_from(&long).unwrap().chars().count(),
+            INSTRUCTIONS_MOST
+        );
     }
 
     #[test]

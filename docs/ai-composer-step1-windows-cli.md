@@ -65,7 +65,7 @@ reading of public pages, not legal advice.
 | `src/composer.rs` | two calls: the AI button beside the paperclip (`ai_button`) and the panel over the footer (`ai_panel`), both drawn by `src/ai/compose.rs` | 3 |
 | `src/editor.rs`, `src/editor.html` | two page commands, `replacePlain` (the answer in place of the message, as one undo step) and `undo`, with their calls ([step 4](ai-composer-step4-review.md)) | 4 |
 | `src/composer.rs` | `new_field` made `pub(super)`, for the plain-text Replace | 4 |
-| `src/settings_window.rs` | an **AI** section that draws `ai::ui::settings` | 5 |
+| `src/settings_window.rs` | declares `src/ai/settings.rs` as its child, and one call that adds the **AI** group under Composing ([step 5](ai-composer-step5-settings.md)) | 5 |
 
 Step 1 itself touches only the first two. (`src/quitting.rs` was planned too, and is not needed: it handles macOS's quit, and on Windows the job object already ends a run when Nimbra exits.) If a later step needs a seam not listed here, add
 it to this table with a reason.

@@ -38,16 +38,10 @@ Seams: `src/app.rs` (3 lines) and `src/composer.rs` (4 lines), marked `nimbra-ai
 `locales/<id>/ai.ftl` in all 25 languages, new files only. `{ $provider }` and `{ $maker }`
 are names and stay as they are. Nimbra's own tests check every language against English.
 
-## Turning it on (until Settings › AI, step 5)
+## Turning it on
 
-Settings › AI comes in step 5. Until then, AI is turned on by the AI layer's own file,
-`%APPDATA%\Nimbra\ai\config.json`:
-
-```json
-{ "on": true }
-```
-
-Nimbra reads it when the composer first draws, so restart Nimbra after changing it.
+In Settings › Composing › AI ([step 5](ai-composer-step5-settings.md)). The switch is saved in
+the AI layer's own file, `%APPDATA%\Nimbra\ai\config.json`, and takes effect at once.
 
 ## Tests
 

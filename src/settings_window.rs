@@ -15,6 +15,10 @@ use crate::settings::{
 };
 use crate::theme::Colors;
 
+// nimbra-ai: Settings › Composing › AI (src/ai/settings.rs).
+#[path = "ai/settings.rs"]
+mod ai_settings;
+
 #[path = "swipe_settings.rs"]
 mod swipe_settings;
 
@@ -4156,6 +4160,8 @@ impl SettingsWindow {
                 by_address,
             ));
         }
+        // nimbra-ai: the AI group (src/ai/settings.rs).
+        groups.extend(self.ai_section(t, cx));
         groups
     }
 
