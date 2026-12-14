@@ -24,6 +24,7 @@ SEAMS=(
   Cargo.toml
   Cargo.lock
   src/main.rs
+  src/mcp/mod.rs
   src/composer.rs
   src/editor.rs
   src/editor.html

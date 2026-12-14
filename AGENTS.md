@@ -65,10 +65,11 @@ write down why it is worth it.
 | --- | --- |
 | `docs/ai-composer-plan.md` | The AI Composer, phase 1: goal and acceptance criteria |
 | `docs/ai-composer-step1-windows-cli.md` | Step 1: running the provider CLI on Windows; seams; policy check |
+| `docs/ai-composer-step2-context.md` | Step 2: what one request may see |
 | `docs/ai-provider-chatgpt-codex.md` | The second provider: ChatGPT through the Codex CLI |
-| `src/ai/` | The AI layer (planned) |
+| `src/ai/` | The AI layer: provider runner (step 1), context (step 2) |
 | `locales/<id>/ai.ftl` | The AI layer's strings, one new file per language (planned) |
-| `scripts/ai/` | Our scripts: upstream sync, build, checks (planned) |
+| `scripts/ai/` | Our scripts: `sync-upstream.sh` |
 | everything else | Upstream Nimbra: change only at a marked seam |
 
 ## Building and testing

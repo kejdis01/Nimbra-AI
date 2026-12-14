@@ -5,12 +5,13 @@
 //! behind it (finding the provider's CLI, running it safely, reading its answer) is in this
 //! folder, and nothing here runs until the user has turned AI on.
 //!
-//! Step 1 of the plan (`docs/ai-composer-step1-windows-cli.md`): the composer does not call it
-//! yet (step 3), hence `dead_code`.
+//! Steps 1 and 2 of the plan (`docs/ai-composer-step1-windows-cli.md`): the composer does not
+//! call it yet (step 3), hence `dead_code`.
 
 #![allow(dead_code)]
 
 mod config;
+mod context;
 mod locate;
 mod process;
 mod prompt;
