@@ -21,7 +21,8 @@ pub mod place;
 pub mod relay;
 #[cfg(test)]
 mod tests;
-mod text;
+// nimbra-ai: the AI composer reads bodies the same safe way (src/ai/context.rs).
+pub(crate) mod text;
 mod tools;
 mod write;
 

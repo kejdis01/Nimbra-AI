@@ -608,7 +608,8 @@ impl Stop {
 }
 
 impl Nimbra {
-    fn new_field(
+    // nimbra-ai: pub(super) for the AI panel's plain-text Replace (src/ai/compose.rs).
+    pub(super) fn new_field(
         &mut self,
         field: Field,
         placeholder: &str,
@@ -944,7 +945,8 @@ impl Nimbra {
             editor.blur();
         }
         self.editor_keys = focused;
-        let t = self.theme();
+        // nimbra-ai: the message is written on white, as on paper, in the dark theme too.
+        let t = Theme::of_colors(crate::theme::colors(), false);
         let full = self.compose.as_ref().is_some_and(|c| c.full);
         let column = self
             .compose
@@ -5210,6 +5212,8 @@ impl Nimbra {
                         ),
                 )
             })
+            // nimbra-ai: the AI panel, over the footer (src/ai/compose.rs).
+            .children(self.ai_panel(t, &column, icons, cx))
             // What went wrong, across the composer above its buttons.
             .when_some(composer.error.clone(), |d, error| {
                 d.child(
@@ -5258,6 +5262,8 @@ impl Nimbra {
                                     ))
                                     .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
                             )
+                            // nimbra-ai: the AI button (src/ai/compose.rs).
+                            .children(self.ai_button(t, cx))
                             .child(
                                 div()
                                     .flex_1()

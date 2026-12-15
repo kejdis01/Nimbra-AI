@@ -56,6 +56,9 @@ use settings_window::SettingsWindow;
 
 #[path = "composer.rs"]
 mod composer;
+// nimbra-ai: the AI panel in the composer (AGENTS.md); draws nothing while AI is off.
+#[path = "ai/compose.rs"]
+mod ai_compose;
 pub(crate) use composer::pill_bindings as compose_pill_bindings;
 use composer::*;
 
@@ -4720,6 +4723,8 @@ impl Nimbra {
                 )
             })
             .when_some(place, |d, place| {
+                // nimbra-ai: the folders sidebar keeps the dark theme in the light one too.
+                let t = Theme::of(t.dark || cfg!(target_os = "windows"));
                 let floating = afloat > 0.;
                 let radius = FLOAT_RADIUS * afloat;
                 let height = viewport.1 - 2. * place.inset;

@@ -568,7 +568,9 @@ impl HtmlView {
         let _ = self
             .view
             .set_background_color(if darkened { dark_surface() } else { WHITE });
-        let scheme = if dark { "dark" } else { "light" };
+        // nimbra-ai: an email not darkened is shown as on a light system (its light design,
+        // on white), so with Darken emails off every email reads on white in the dark theme.
+        let scheme = if darkened { "dark" } else { "light" };
         devtools(
             &self.view,
             "Emulation.setEmulatedMedia",
